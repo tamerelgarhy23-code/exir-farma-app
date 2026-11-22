@@ -1,11 +1,12 @@
 {
   "name": "exir-farma",
-  "version": "6.1.2",
+  "version": "10.3.0",
   "description": "إكسير فارما — نظام إدارة الصيدليات والسلاسل السحابية (PharmaFly Speed UI)",
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win --x64",
+    "build:win": "electron-builder --win --x64 --publish never",
+    
     "cap:sync": "npx cap sync android"
   },
   "dependencies": {
