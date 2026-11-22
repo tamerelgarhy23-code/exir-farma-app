@@ -1,0 +1,54 @@
+{
+  "name": "exir-farma",
+  "version": "10.3.0",
+  "description": "إكسير فارما — نظام إدارة الصيدليات والسلاسل السحابية (PharmaFly Speed UI)",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win --x64",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^10.3.2"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^10.3.2",
+    "@capacitor/cli": "^10.3.2",
+    "electron": "^32.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.exirfarma.pos",
+    "productName": "ExirFarma",
+    "directories": {
+      "output": "dist-win"
+    },
+    "files": [
+      "www/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "إكسير فارما"
+    }
+  }
+}

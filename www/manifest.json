@@ -1,0 +1,18 @@
+{
+  "name": "إكسير فارما v10.3 — إدارة الصيدليات والسلاسل",
+  "short_name": "إكسير فارما",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f766e",
+  "theme_color": "#0f766e",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

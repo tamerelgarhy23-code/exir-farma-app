@@ -1,0 +1,11 @@
+{
+  "appId": "com.exirfarma.pos",
+  "appName": "إكسير فارما",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
