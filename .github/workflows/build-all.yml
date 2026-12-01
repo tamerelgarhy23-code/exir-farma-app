@@ -1,13 +1,34 @@
-name: Build ExirFarma v10.3 (Android APK & Windows EXE)
+name: Build & Release ExirFarma v116.0 (CI Test Gate + Signed Android APK & Windows Auto-Update)
 
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'نشر إصدار GitHub Release للتحديث التلقائي للويندوز والأندرويد'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
+  verify-and-test:
+    name: Automated QA & Runtime Unit Tests (CI Gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run Full Static, Syntax & Runtime Unit Test Suite
+        run: npm test
+
   build-android-apk:
-    name: Build Android APK
+    name: Build Android APK (Auto-Signed if Keystore Secrets Exist)
+    needs: [ verify-and-test ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,28 +45,113 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
-      - working-directory: android
+      - name: Configure Android Permissions & App Icon
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.CAMERA" "$MANIFEST"; then
+            sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.CAMERA" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-feature android:name="android.hardware.camera" android:required="false" \/>/' "$MANIFEST"
+          fi
+          for d in android/app/src/main/res/mipmap-*; do
+            if [ -d "$d" ] && [ -f "build/icon.png" ]; then
+              cp build/icon.png "$d/ic_launcher.png" || true
+              cp build/icon.png "$d/ic_launcher_round.png" || true
+              cp build/icon.png "$d/ic_launcher_foreground.png" || true
+            fi
+          done
+      - name: Build & Sign Android APK (Release with Keystore or Debug fallback)
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          mkdir -p out-apk
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "Building SIGNED Release APK..."
+            echo "$KEYSTORE_B64" | base64 --decode > release.keystore
+            ./gradlew assembleRelease \
+              -Pandroid.injected.signing.store.file="$PWD/release.keystore" \
+              -Pandroid.injected.signing.store.password="$KEYSTORE_PASS" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="${KEY_PASS:-$KEYSTORE_PASS}"
+            cp app/build/outputs/apk/release/app-release.apk out-apk/app-final.apk
+            rm -f release.keystore
+          else
+            echo "No ANDROID_KEYSTORE_B64 secret found — building Debug APK (add keystore secrets for seamless signed upgrades)."
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk out-apk/app-final.apk
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: ExirFarma-v10.3-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ExirFarma-v116.0-Android-APK
+          path: android/out-apk/app-final.apk
 
   build-windows-exe:
-    name: Build Windows EXE (Installer + Portable)
+    name: Build Windows EXE (Installer + Auto-Update + Portable)
+    needs: [ verify-and-test ]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Bind Auto-Updater to Current GitHub Repository
+        shell: pwsh
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.build=p.build||{};p.build.publish=[{provider:'github',owner:process.env.GH_OWNER,repo:process.env.GH_REPO}];fs.writeFileSync('package.json',JSON.stringify(p,null,2));"
+        env:
+          GH_OWNER: ${{ github.repository_owner }}
+          GH_REPO: ${{ github.event.repository.name }}
       - run: npm install
       - run: npm run build:win
       - uses: actions/upload-artifact@v4
         with:
-          name: ExirFarma-v10.3-Windows-EXE
+          name: ExirFarma-v116.0-Windows-EXE
           path: |
             dist-win/*.exe
-            
+            dist-win/*.blockmap
+            dist-win/latest.yml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ExirFarma-v116.0-Data-CSVs
+          path: |
+            www/egypt-shortages.csv
+            www/egypt-starter-drugs.csv
+
+  publish-github-release:
+    name: Publish GitHub Release (Auto-Update Feed)
+    needs: [ verify-and-test, build-android-apk, build-windows-exe ]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Rename Android APK with Version
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          echo "APP_VER=$VER" >> "$GITHUB_ENV"
+          if [ -f "release-assets/app-final.apk" ]; then
+            mv release-assets/app-final.apk "release-assets/ExirFarma-v${VER}-Android.apk"
+          fi
+      - name: Publish Release Assets to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.APP_VER) }}
+          name: ExirFarma v${{ env.APP_VER }}
+          body: |
+            إصدار موثّق باختبارات CI التلقائية من **إكسير فارما v${{ env.APP_VER }}** يشمل:
+            - **بوابة اختبارات تلقائية (`npm test`)**: فحص المترجم + 754 اختبار وحدة وتشغيل وأداء قبل البناء.
+            - **مختبر فحص العتاد والتشخيص الذاتي داخل التطبيق** (قارئ الباركود/DataMatrix + الطابعة الحرارية + درج النقدية + تدقيق وإصلاح القاعدة).
+            - **نسخة الويندوز المثبّتة (`ExirFarma-Setup-*.exe`)** و**المحمولة (`Portable`)** + **تطبيق الأندرويد (`APK`)**.
+          files: |
+            release-assets/*.exe
+            release-assets/*.blockmap
+            release-assets/latest.yml
+            release-assets/*.apk
+            release-assets/*.csv
+          make_latest: true
