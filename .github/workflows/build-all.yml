@@ -52,6 +52,7 @@ jobs:
             sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.CAMERA" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-feature android:name="android.hardware.camera" android:required="false" \/>/' "$MANIFEST"
           fi
           for d in android/app/src/main/res/mipmap-*; do
+            case "$d" in *anydpi*) continue ;; esac
             if [ -d "$d" ] && [ -f "build/icon.png" ]; then
               cp build/icon.png "$d/ic_launcher.png" || true
               cp build/icon.png "$d/ic_launcher_round.png" || true
