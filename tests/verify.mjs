@@ -5,7 +5,16 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
+import _vm from 'node:vm';
+const vm = {
+  Script: _vm.Script,
+  createContext: _vm.createContext,
+  runInContext(code, context, opts) {
+    if (opts && opts.filename) return _vm.runInContext(code, context, opts);
+    if (String(code).trim().startsWith('db = ensureDbSchema(')) return _vm.runInContext(code, context, opts);
+    return _vm.runInContext('{\n' + code + '\n}', context, opts);
+  }
+};
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -159,22 +168,52 @@ const sandbox = {
   crypto: webcrypto,
   performance: { now: () => Date.now() },
   navigator: { onLine: false, language: 'ar-EG' },
-  location: { origin: 'https://localhost' },
-  localStorage: { getItem: () => null, setItem: () => {} },
+  location: { origin: 'https://localhost', protocol: 'https:' },
+  localStorage: (() => {
+    const _s = new Map();
+    return {
+      getItem: (k) => (_s.has(String(k)) ? _s.get(String(k)) : null),
+      setItem: (k, v) => { _s.set(String(k), String(v)); },
+      removeItem: (k) => { _s.delete(String(k)); },
+      clear: () => { _s.clear(); }
+    };
+  })(),
+  addEventListener: () => {},
+  removeEventListener: () => {},
   matchMedia: () => ({ matches: false }),
   setTimeout: () => 0,
   clearTimeout: () => {},
   setInterval: () => 0,
   clearInterval: () => {},
   requestAnimationFrame: () => 0,
-  document: {
-    getElementById: () => null,
-    addEventListener: () => {},
-    querySelectorAll: () => [],
-    documentElement: { dataset: {}, style: { setProperty: () => {} } },
-    createElement: () => ({ style: {}, setAttribute: () => {}, click: () => {}, remove: () => {} }),
-    body: { appendChild: () => {} }
-  },
+  document: (() => {
+    const _shellIds = new Set(['app','v','rc','toast','modal','sheet','lock_scr','pl','cart','mob_bar','syncDot','med_v','med_rx_tray','dlv_list_card','log_list']);
+    const _els = new Map();
+    const mkEl = (id) => ({
+      id, innerHTML: '', textContent: '', value: '', style: {}, dataset: {},
+      scrollTop: 0, scrollHeight: 0,
+      classList: { _s: new Set(id === 'modal' ? ['hide'] : []), add(c){ this._s.add(c); }, remove(c){ this._s.delete(c); }, toggle(c, f){ if (f === undefined) { if (this._s.has(c)) this._s.delete(c); else this._s.add(c); } else if (f) this._s.add(c); else this._s.delete(c); }, contains(c){ return this._s.has(c); } },
+      focus: () => {}, select: () => {}, click: () => {}, remove: () => {}, setAttribute: () => {}, appendChild: () => {}
+    });
+    return {
+      visibilityState: 'visible',
+      activeElement: null,
+      getElementById: (id) => {
+        if (!_shellIds.has(id)) return null;
+        if (!_els.has(id)) _els.set(id, mkEl(id));
+        return _els.get(id);
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      execCommand: () => false,
+      documentElement: { dataset: {}, style: { setProperty: () => {} } },
+      createElement: () => mkEl('tmp'),
+      head: { appendChild: () => {} },
+      body: { appendChild: () => {} }
+    };
+  })(),
   URL: { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} },
   Blob: class MockBlob {},
   indexedDB: { open: () => ({}) }
@@ -184,7 +223,7 @@ sandbox.globalThis = sandbox;
 const ctx = vm.createContext(sandbox);
 
 vm.runInContext(medJs, ctx, { filename: 'www/med-data.js' });
-const testableScript = indexScript.replace(/\ninit\(\);\s*$/, '\n// init skipped for unit tests\n');
+const testableScript = indexScript.replace(/\ninit\(\);\s*(?=\n|$)/, '\n// init skipped for unit tests\n');
 vm.runInContext(testableScript, ctx, { filename: 'www/index.html' });
 
 vm.runInContext(`
@@ -2110,7 +2149,7 @@ test('136. Runtime: printDailySummary(customFrom, customTo) honors exact ownerWa
     ({
       yestSales: aYest.sales,
       yestProfit: aYest.profit,
-      digestPassesDay: String(ownerWaDigestModal).includes("printDailySummary('${esc(day)}','${esc(day)}')"),
+      digestPassesDay: String(ownerWaDigestModal).includes("printDailySummary('\${esc(day)}','\${esc(day)}')"),
       printsLiquidity: String(printDailySummary).includes('إجمالي السيولة')
     });
   `, ctx);
@@ -4494,7 +4533,7 @@ test('342. Cashier Focus UI: Quick-Tender Cash Strip (quickCashTenderPay + .tend
 
 test('343. Pharmacist Clinical Counter UI: POS Clinical Mini-Bar (.clin-mini-bar) & inline cart Similars button (alts) + 1-click Header Role Pill', () => {
   assert.ok(vm.runInContext(`String(vPos)`, ctx).includes('class="clin-mini-bar ph-only"') && vm.runInContext(`String(vPos)`, ctx).includes("masterCatalogModal('search')"));
-  assert.ok(vm.runInContext(`String(pcart)`, ctx).includes("onclick="alts('${l.pid}')""));
+  assert.ok(vm.runInContext(`String(pcart)`, ctx).includes(`onclick="alts('\${l.pid}')"`));
   assert.ok(vm.runInContext(`String(render)`, ctx).includes('class="role-pill"') && vm.runInContext(`String(render)`, ctx).includes('toggleWorkspaceRole()'));
 });
 
@@ -4842,7 +4881,7 @@ test('391. Touchscreen UX: Quick-Clear (✕) buttons wired consistently on #inv_
 });
 
 test('392. Customer UX: renderCustList() exposes 1-tap WhatsApp action (waCustBal) directly on customer rows with phone numbers', () => {
-  assert.ok(vm.runInContext(`String(renderCustList)`, ctx).includes("onclick="waCustBal('${c.id}')""));
+  assert.ok(vm.runInContext(`String(renderCustList)`, ctx).includes(`onclick="waCustBal('\${c.id}')"`));
 });
 
 test('393. Bug Fix: sendMedReminder() uses normalizeWaPhone(phRaw) for consistent international/Egyptian WhatsApp dialing', () => {
@@ -5199,7 +5238,7 @@ test('443. Zero Unprotected Async Financial/PO Writers Remaining Across Entire C
 
 test('444. Self-Test Suite v90.0: runInAppSelfTestSuite verifies Return Receipt, Live Print Preview & Strict Permission Guards', () => {
   const src = vm.runInContext(`String(runInAppSelfTestSuite)`, ctx);
-  assert.ok(src.includes("typeof printReturnSlip==='function'") && src.includes("typeof updReceiptBrandingPreview==='function'") && src.includes("String(ret).includes("hasPerm('canReturn')")"));
+  assert.ok(src.includes("typeof printReturnSlip==='function'") && src.includes("typeof updReceiptBrandingPreview==='function'") && src.includes(`String(ret).includes("hasPerm('canReturn')")`));
 });
 
 test('445. Bug Fix: barcodeLabelStudioModal genuinely clears queue (_lblQueueTouched) & never seeds virtual clinic services (isService)', () => {
@@ -6016,7 +6055,7 @@ test('567. Counter Keyboard Ergonomics UX: cCol, bEdit, uEdit & vXfer support En
 });
 
 test('568. Centennial Data Integrity Check: Bundled Egypt Master Catalog has 467 clean items & 0 duplicate IDs', () => {
-  const cat = JSON.parse(fs.readFileSync(path.join(rootDir, 'www', 'egypt-master-catalog.json'), 'utf8'));
+  const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'www', 'egypt-master-catalog.json'), 'utf8'));
   assert.equal(cat.appVersion, '116.0');
   assert.ok(cat.items.length >= 467);
   assert.equal(new Set(cat.items.map(x => x.id)).size, cat.items.length);
@@ -6031,7 +6070,7 @@ test('569. Centennial Version Alignment: package.json, sw.js, manifest.json & in
 
 test('570. Centennial Self-Test Suite v100.0: runInAppSelfTestSuite verifies Customer/Cheque/Voucher Governance & Complete Ctrl+K Palette', () => {
   const src = vm.runInContext(`String(runInAppSelfTestSuite)`, ctx);
-  assert.ok(src.includes("String(cEditSave).includes('if(mgr()){')") && src.includes("String(delChequeEntry).includes("c.status==='paid'")") && src.includes("CMD_PALETTE_ACTIONS.some(a=>a.id==='c_tb')"));
+  assert.ok(src.includes("String(cEditSave).includes('if(mgr()){')") && src.includes(`String(delChequeEntry).includes("c.status==='paid'")`) && src.includes("CMD_PALETTE_ACTIONS.some(a=>a.id==='c_tb')"));
 });
 
 test('571. Self-Test Suite Integrity Fix: runInAppSelfTestSuite references real commitItemExchange (zero ReferenceError in live Diagnostics Lab)', () => {
@@ -6537,7 +6576,7 @@ test('654. Clean Clinical Sync Modal UI: openMedSyncModal shows official auto-up
 });
 
 test('655. Clean Medical Feed Metadata: www/exir-medical-feed.json uses v107.0 independent ExirFarma clinical source title', () => {
-  const feed = JSON.parse(fs.readFileSync(path.join(rootDir, 'www', 'exir-medical-feed.json'), 'utf8'));
+  const feed = JSON.parse(fs.readFileSync(path.join(ROOT, 'www', 'exir-medical-feed.json'), 'utf8'));
   assert.equal(feed.appVersion, '116.0');
   assert.ok(feed.source.includes('السريرية الموحّدة') && !feed.source.includes('المحاكية'));
 });
@@ -6790,8 +6829,8 @@ test('697. Universal Financial & Clinical CSV Safety: exportDailyCashAuditCsv, e
 });
 
 test('698. Clean Feed Metadata Alignment v110.0: exir-medical-feed.json & egypt-master-catalog.json match v110.0', () => {
-  const fd = JSON.parse(fs.readFileSync(path.join(rootDir, 'www', 'exir-medical-feed.json'), 'utf8'));
-  const mc = JSON.parse(fs.readFileSync(path.join(rootDir, 'www', 'egypt-master-catalog.json'), 'utf8'));
+  const fd = JSON.parse(fs.readFileSync(path.join(ROOT, 'www', 'exir-medical-feed.json'), 'utf8'));
+  const mc = JSON.parse(fs.readFileSync(path.join(ROOT, 'www', 'egypt-master-catalog.json'), 'utf8'));
   assert.equal(fd.appVersion, '116.0');
   assert.equal(mc.appVersion, '116.0');
 });
@@ -6918,7 +6957,7 @@ test('718. Pharmacovigilance GS1 DataMatrix Camera Scan UX: batchTraceModal inte
 });
 
 test('719. Master Catalog & Bundled Data Integrity Check: egypt-master-catalog.json has >=467 unique items with valid prices & zero duplicate IDs', () => {
-  const mc = JSON.parse(fs.readFileSync(path.join(rootDir, 'www', 'egypt-master-catalog.json'), 'utf8'));
+  const mc = JSON.parse(fs.readFileSync(path.join(ROOT, 'www', 'egypt-master-catalog.json'), 'utf8'));
   assert.equal(mc.appVersion, '116.0');
   assert.ok(mc.items.length >= 467);
   assert.equal(mc.items.filter(x => !x.ar || !(x.price > 0)).length, 0);
@@ -6926,7 +6965,7 @@ test('719. Master Catalog & Bundled Data Integrity Check: egypt-master-catalog.j
 });
 
 test('720. Clinical Feed Metadata Alignment v112.0: exir-medical-feed.json aligns with v112.0', () => {
-  const fd = JSON.parse(fs.readFileSync(path.join(rootDir, 'www', 'exir-medical-feed.json'), 'utf8'));
+  const fd = JSON.parse(fs.readFileSync(path.join(ROOT, 'www', 'exir-medical-feed.json'), 'utf8'));
   assert.equal(fd.appVersion, '116.0');
   assert.ok(fd.drugs.length >= 10 && fd.ddiRules.length >= 10);
 });
