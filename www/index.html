@@ -8220,7 +8220,7 @@ function isSigShorthandInput(raw){
 }
 function parseOmniPediatricQuery(raw){
   const s=toAsciiDigits(String(raw||'').trim());
-  const m=s.match(/(\d+(?:\.\d+)?)\s*(?:كجم|كيلو|كيلوجرام|kg|kilo)\b/i);
+  const m=s.match(/(\d+(?:\.\d+)?)\s*(?:كجم|كيلو|كيلوجرام|kg|kilo)(?=$|[\s،,.)؛!؟/+-])/i);
   if(!m)return null;
   const w=parseFloat(m[1]);
   if(!(w>=2&&w<=90))return null;
@@ -9512,8 +9512,9 @@ function parseSmartPasteSyncLocal(rawText){
       const[pairPart,msgPart]=body.split(/[|،:]+/);
       const pair=(pairPart||'').split(/[+&]+/).map(x=>x.trim()).filter(Boolean);
       if(pair.length>=2){
-        const ga=resolveToGeneric(pair[0]).split(/\s+/).pop()||normAr(pair[0]);
-        const gb=resolveToGeneric(pair[1]).split(/\s+/).pop()||normAr(pair[1]);
+        const pickDdiMol=s=>{const r=resolveToGeneric(s);const m=r.match(/\b([a-z]{4,})\b/);return m?m[1]:normAr(s);};
+        const ga=pickDdiMol(pair[0]);
+        const gb=pickDdiMol(pair[1]);
         ddiRules.push({a:ga,b:gb,msg:(msgPart||'⚠ تداخل دوائي مستورد بين '+pair[0]+' و '+pair[1]).trim()});
       }
       return;
@@ -9935,7 +9936,7 @@ async function applyMedFeedPayload(txt){
     const baseRef=(ka&&refByAr.get(ka))||(kt&&refByTr.get(kt));
     const prevPr=ex?.price||baseRef?.price||0;
     const mergedObj=mergeClinicalDrugFields(ex||baseRef,d);
-    if(!mergedObj.oldPrice&&prevPr>0&&mergedObj.price>0&&prevPr!==mergedObj.price)mergedObj.oldPrice=prevPr;
+    if(!(Number(d.oldPrice)>0)&&prevPr>0&&mergedObj.price>0&&prevPr!==mergedObj.price)mergedObj.oldPrice=prevPr;
     if(ex)Object.assign(ex,mergedObj);
     else{db.customDrugs.push(mergedObj);if(ka)custByAr.set(ka,mergedObj);if(kt)custByTr.set(kt,mergedObj);}
     const stP=(ka&&prodByAr.get(ka))||(kt&&prodByEn.get(kt));
@@ -12888,7 +12889,7 @@ function evalUrineQuick(){
   const ob=$('ur_otc_box');
   if(ob){
     const inStk=getInStockIndex(cb());
-    const hits=otcKeys.map(k=>inStk.find(it=>it.hay.includes(normAr(k)))?.p).filter((v,i,a)=>v&&a.findIndex(z=>z.id===v.id)===i).slice(0,3);
+    const hits=otcKeys.map(k=>inStk.find(it=>it.hay.includes(normAr(k)))?.p).filter((v,i,a)=>v&&a.findIndex(z=>z&&z.id===v.id)===i).slice(0,3);
     ob.innerHTML=hits.map(p=>`<button class="btn sm ok" onclick="tab='pos';render();pick('${p.id}')">🛒 صرف ${esc(p.ar)} (${money(getBatchBoxPrice(p,bs(p.id,cb())[0],true))})</button>`).join('');
   }
 }
@@ -12918,7 +12919,7 @@ function evalStoolQuick(){
   const ob=$('st_otc_box');
   if(ob){
     const inStk=getInStockIndex(cb());
-    const hits=otcKeys.map(k=>inStk.find(it=>it.hay.includes(normAr(k)))?.p).filter((v,i,a)=>v&&a.findIndex(z=>z.id===v.id)===i).slice(0,3);
+    const hits=otcKeys.map(k=>inStk.find(it=>it.hay.includes(normAr(k)))?.p).filter((v,i,a)=>v&&a.findIndex(z=>z&&z.id===v.id)===i).slice(0,3);
     ob.innerHTML=hits.map(p=>`<button class="btn sm ok" onclick="tab='pos';render();pick('${p.id}')">🛒 صرف ${esc(p.ar)} (${money(getBatchBoxPrice(p,bs(p.id,cb())[0],true))})</button>`).join('');
   }
 }
@@ -12951,7 +12952,7 @@ async function aiLabDeepConsult(){
   if(/b12|ب12|كبر كريات/.test(bodyNorm))otcHints.push('ميلجا','ديبوفيت','نيوروبيون');
   if(/دهون|كوليسترول/.test(bodyNorm))otcHints.push('اوميجا','ليبيتور');
   const inStk=getInStockIndex(cb());
-  const matchedP=otcHints.map(k=>inStk.find(it=>it.hay.includes(normAr(k)))?.p).filter((v,i,a)=>v&&a.findIndex(z=>z.id===v.id)===i).slice(0,3);
+  const matchedP=otcHints.map(k=>inStk.find(it=>it.hay.includes(normAr(k)))?.p).filter((v,i,a)=>v&&a.findIndex(z=>z&&z.id===v.id)===i).slice(0,3);
   box.innerHTML=`<div class="ai-search-box" style="margin:0">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
       <b>✨ التقييم الإكلينيكي للتحاليل (${esc(patCtx)})</b>
@@ -13057,7 +13058,7 @@ function renderSymList(){
   const list=SYMPTOM_GUIDE.filter(x=>(symArea==='all'||x.area===symArea)&&(!qv||normAr(x.s+' '+x.causes+' '+x.otc+' '+x.red).includes(qv)));
   const inStk=getInStockIndex(cb());
   box.innerHTML=list.map(x=>{
-    const matchedStock=(x.otcKeys||[]).map(k=>inStk.find(it=>it.hay.includes(normAr(k)))?.p).filter((v,i,a)=>v&&a.findIndex(z=>z.id===v.id)===i).slice(0,3);
+    const matchedStock=(x.otcKeys||[]).map(k=>inStk.find(it=>it.hay.includes(normAr(k)))?.p).filter((v,i,a)=>v&&a.findIndex(z=>z&&z.id===v.id)===i).slice(0,3);
     return`<div class="ref-box">
       <div class="n" style="color:var(--p)">${esc(x.s)}</div>
       <div><b>أسباب محتملة:</b> ${esc(x.causes)}</div>
@@ -13126,7 +13127,7 @@ function buildLocalSymptomTriage(queryText){
   const protos=OTC_PROTOCOLS.filter(p=>toks.some(t=>normAr(p.title+' '+p.note).includes(t))).slice(0,2);
   const inStk=getInStockIndex(cb());
   const keys=[...new Set([...scoredSyms.flatMap(s=>s.otcKeys||[]),...protos.flatMap(p=>p.keys||[])])];
-  const matchedStock=keys.map(k=>inStk.find(it=>it.hay.includes(normAr(k)))?.p).filter((v,i,a)=>v&&a.findIndex(z=>z.id===v.id)===i).slice(0,4);
+  const matchedStock=keys.map(k=>inStk.find(it=>it.hay.includes(normAr(k)))?.p).filter((v,i,a)=>v&&a.findIndex(z=>z&&z.id===v.id)===i).slice(0,4);
   const flags=[];
   if(/حامل|حمل/.test(nq))flags.push('🤰 حالة حمل: تجنب المسكنات NSAIDs وأدوية البرد المحتوية على سودوإيفيدرين — اختر باراسيتامول وجافيسكون.');
   if(/ضغط/.test(nq))flags.push('❤️ مريض ضغط: يُمنع السودوإيفيدرين والفوارات الغنية بالصوديوم والمسكنات NSAIDs المتكررة.');
