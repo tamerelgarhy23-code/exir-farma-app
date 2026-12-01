@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شاشة العميل — إكسير فارما v116.0</title>
+<style>
+:root{--p:#1d4ed8;--p2:#2563eb;--bg:#0b1120;--c:#131c31;--c2:#1e293b;--t:#f8fafc;--m:#94a3b8;--b:#23304a;--ok:#10b981;--w:#f59e0b;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,system-ui,sans-serif}
+html,body{height:100%;background:var(--bg);color:var(--t);display:flex;flex-direction:column;overflow:hidden;font-variant-numeric:tabular-nums}
+header{background:linear-gradient(125deg,#1e3a8a,#1d4ed8,#2563eb);padding:16px 24px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 4px 20px rgba(0,0,0,.35)}
+.brand{font-size:26px;font-weight:900;display:flex;align-items:center;gap:12px}
+.sub{font-size:15px;opacity:.92}
+main{flex:1;display:grid;grid-template-columns:1.5fr 1fr;gap:18px;padding:18px 24px;min-height:0}
+.panel{background:var(--c);border:1px solid var(--b);border-radius:18px;padding:18px;display:flex;flex-direction:column;min-height:0;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.items{flex:1;overflow-y:auto}
+.row-it{display:flex;justify-content:space-between;align-items:center;padding:13px 10px;border-bottom:1px solid var(--b);font-size:19px}
+.row-it:last-child{border-bottom:0}
+.row-it.latest{background:rgba(59,130,246,.14);border-radius:10px;padding-inline:12px;transition:background .3s}
+.shop-logo{height:44px;max-width:110px;object-fit:contain;border-radius:8px;background:#fff;padding:3px;display:none}
+.it-n{font-weight:700}.it-m{font-size:14px;color:var(--m);margin-top:2px}.it-p{font-weight:800;color:#60a5fa;font-size:21px;white-space:nowrap}
+.empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--m);gap:10px}
+.empty .ico{font-size:64px}
+.tot-box{background:linear-gradient(135deg,#064e3b,#059669);border-radius:16px;padding:22px;text-align:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(5,150,105,.28)}
+.tot-lbl{font-size:17px;opacity:.92;margin-bottom:4px}
+.tot-val{font-size:52px;font-weight:900;letter-spacing:-1px}
+.stat-line{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--b);font-size:16px}
+.promo-pill{background:rgba(16,185,129,.18);border:1px solid var(--ok);color:#6ee7b7;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:15px;font-weight:700}
+.thanks{background:linear-gradient(135deg,#1e3a8a,#1d4ed8);border-radius:16px;padding:22px;text-align:center;margin-top:12px}
+footer{background:var(--c2);border-top:1px solid var(--b);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:16px}
+.ticker{color:#fde68a;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand"><img id="shop_logo" class="shop-logo" alt=""><span id="shop_ico">💊</span> <span id="shop_n">صيدليات إكسير فارما</span></div>
+    <div class="sub" id="br_n">أهلاً بكم — نتمنى لكم دوام الصحة والعافية</div>
+  </div>
+  <div id="clock" style="font-size:20px;font-weight:800;opacity:.92"></div>
+</header>
+<main>
+  <section class="panel">
+    <h2 style="font-size:18px;margin-bottom:10px;color:#93c5fd">🧾 الأصناف الممسوحة</h2>
+    <div class="items" id="items_box">
+      <div class="empty"><div class="ico">💊</div><div style="font-size:22px;color:#fff;font-weight:800">مرحباً بكم في الصيدلية</div><div>بانتظار بدء الفاتورة التالية...</div></div>
+    </div>
+  </section>
+  <section class="panel" style="justify-content:space-between">
+    <div>
+      <div class="tot-box">
+        <div class="tot-lbl">الإجمالي المطلوب</div>
+        <div class="tot-val" id="tot_val">0.00 <span style="font-size:20px">ج.م</span></div>
+      </div>
+      <div class="stat-line"><span>عدد الأصناف</span><b id="cnt_val">0</b></div>
+      <div class="stat-line"><span>المجموع قبل الخصم</span><b id="gross_val">0.00</b></div>
+      <div class="stat-line"><span>إجمالي التوفير والخصم</span><b id="disc_val" style="color:#34d399">0.00</b></div>
+      <div class="stat-line" id="deliv_row" style="display:none"><span>رسوم التوصيل</span><b id="deliv_val" style="color:#fbbf24">0.00</b></div>
+      <div class="stat-line" id="prep_row" style="display:none"><span>مدفوع مسبقاً (عربون/قسيمة)</span><b id="prep_val" style="color:#34d399">−0.00</b></div>
+      <div id="promo_box"></div>
+    </div>
+    <div id="thanks_box" class="thanks" style="display:none"></div>
+  </section>
+</main>
+<footer>
+  <div class="ticker" id="offer_ticker">✨ اسأل الصيدلي عن عروض الفيتامينات والعناية بالبشرة اليومية</div>
+  <div style="font-size:13px;color:var(--m);white-space:nowrap">إكسير فارما v116.0</div>
+</footer>
+<script>
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => ((Number(n) || 0) / 100).toLocaleString('ar-EG', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+let offerList = [], offerIdx = 0, thanksTimer = null;
+
+function tickClock() {
+  $('clock').textContent = new Date().toLocaleTimeString('ar-EG', {hour: '2-digit', minute: '2-digit'});
+}
+tickClock(); setInterval(tickClock, 15000);
+setInterval(() => {
+  if (!offerList.length) return;
+  offerIdx = (offerIdx + 1) % offerList.length;
+  $('offer_ticker').textContent = '🏷️ ' + offerList[offerIdx];
+}, 6000);
+
+function applyPayload(d) {
+  if (!d) return;
+  if (d.shopName) $('shop_n').textContent = d.shopName;
+  if ($('shop_logo') && $('shop_ico')) {
+    if (d.shopLogo && /^data:image\//i.test(d.shopLogo)) {
+      $('shop_logo').src = d.shopLogo;
+      $('shop_logo').style.display = 'inline-block';
+      $('shop_ico').style.display = 'none';
+    } else {
+      $('shop_logo').style.display = 'none';
+      $('shop_ico').style.display = 'inline';
+    }
+  }
+  const subParts = [];
+  if (d.branch) subParts.push(d.branch);
+  if (d.customerName) subParts.push('العميل: ' + d.customerName);
+  $('br_n').textContent = subParts.length ? subParts.join(' · ') : 'أهلاً بكم — نتمنى لكم دوام الصحة والعافية';
+  if (Array.isArray(d.offers) && d.offers.length) {
+    offerList = d.offers;
+    $('offer_ticker').textContent = '🏷️ ' + offerList[offerIdx % offerList.length];
+  }
+  const items = Array.isArray(d.items) ? d.items : [];
+  if (items.length) {
+    clearTimeout(thanksTimer);
+    $('items_box').innerHTML = items.map((it, idx) => `<div class="row-it${idx === items.length - 1 ? ' latest' : ''}">
+      <div><div class="it-n">${esc(it.name)}</div><div class="it-m">${it.qty} × ${money(it.price)} ج.م</div></div>
+      <div class="it-p">${money(it.qty * it.price)} ج.م</div>
+    </div>`).join('');
+    $('items_box').scrollTop = $('items_box').scrollHeight;
+    $('thanks_box').style.display = 'none';
+  } else {
+    $('items_box').innerHTML = `<div class="empty"><div class="ico">💊</div><div style="font-size:22px;color:#fff;font-weight:800">أهلاً بكم في ${esc(d.shopName || 'الصيدلية')}</div><div>نتمنى لكم دوام الصحة والعافية 🌿</div></div>`;
+    if (d.lastSale) {
+      $('thanks_box').style.display = 'block';
+      $('thanks_box').innerHTML = `<div style="font-size:22px;font-weight:900">✔ شكراً لزيارتكم</div><div style="margin-top:6px;font-size:16px">فاتورة #${esc(d.lastSale.no)} · الإجمالي: <b>${money(d.lastSale.total)} ج.م</b></div>`;
+      clearTimeout(thanksTimer);
+      thanksTimer = setTimeout(() => { if ($('thanks_box')) $('thanks_box').style.display = 'none'; }, 25000);
+    } else {
+      $('thanks_box').style.display = 'none';
+    }
+  }
+  $('cnt_val').textContent = items.reduce((s, x) => s + (x.qty || 0), 0);
+  $('gross_val').textContent = money(d.gross || 0) + ' ج.م';
+  $('disc_val').textContent = money(d.discTotal || 0) + ' ج.م';
+  if ($('deliv_row')) {
+    const df = Number(d.delivFee) || 0;
+    $('deliv_row').style.display = df > 0 ? 'flex' : 'none';
+    if ($('deliv_val')) $('deliv_val').textContent = money(df) + ' ج.م';
+  }
+  const prep = Number(d.prepaidApplied) || 0;
+  if ($('prep_row')) {
+    $('prep_row').style.display = prep > 0 ? 'flex' : 'none';
+    if ($('prep_val')) $('prep_val').textContent = '−' + money(prep) + ' ج.م';
+  }
+  const finalDue = (d.dueNow != null && prep > 0) ? d.dueNow : (d.total || 0);
+  $('tot_val').innerHTML = money(finalDue) + ' <span style="font-size:20px">ج.م</span>';
+  $('promo_box').innerHTML = (d.promos && d.promos.length)
+    ? d.promos.map(p => `<div class="promo-pill">🎁 ${esc(p.title)} (−${money(p.saved)} ج.م)</div>`).join('')
+    : '';
+}
+
+if (window.ExirDesktop && window.ExirDesktop.onCustDisplayData) {
+  window.ExirDesktop.onCustDisplayData(applyPayload);
+}
+if ('BroadcastChannel' in window) {
+  const ch = new BroadcastChannel('exir_cust_disp');
+  ch.onmessage = e => applyPayload(e.data);
+}
+try {
+  const cached = JSON.parse(localStorage.getItem('exir_cust_disp_last') || 'null');
+  if (cached) applyPayload(cached);
+} catch {}
+</script>
+</body>
+</html>

@@ -1,10 +1,10 @@
 {
-  "name": "إكسير فارما v10.3 — إدارة الصيدليات والسلاسل",
+  "name": "إكسير فارما v116.0 — منظومة إدارة الصيدليات والأدوات الطبية المتزامنة",
   "short_name": "إكسير فارما",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0f766e",
-  "theme_color": "#0f766e",
+  "background_color": "#f4f7fb",
+  "theme_color": "#1d4ed8",
   "dir": "rtl",
   "lang": "ar",
   "icons": [
