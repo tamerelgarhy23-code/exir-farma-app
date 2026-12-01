@@ -2,10 +2,13 @@
   "appId": "com.exirfarma.pos",
   "appName": "إكسير فارما",
   "webDir": "www",
+  "bundledWebRuntime": false,
   "server": {
     "androidScheme": "https"
   },
   "android": {
-    "allowMixedContent": true
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
   }
 }

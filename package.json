@@ -1,20 +1,19 @@
 {
   "name": "exir-farma",
-  "version": "10.3.0",
-  "description": "إكسير فارما — نظام إدارة الصيدليات والسلاسل السحابية (PharmaFly Speed UI)",
+  "version": "116.0.0",
+  "description": "إكسير فارما — منظومة إدارة الصيدليات والأدوات الطبية المتزامنة",
+  "author": "Tamer Elgarhy",
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win --x64 --publish never",
-    
-    "cap:sync": "npx cap sync android"
-  },
-  "dependencies": {
-    "@capacitor/core": "^6.1.2"
+    "build:win": "electron-builder --win --x64 --publish never -c.generateUpdatesFilesForAllChannels=true",
+    "cap:sync": "npx cap sync android",
+    "test": "node tests/verify.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "^6.1.2",
     "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
     "electron": "^32.2.0",
     "electron-builder": "^25.1.8"
   },
@@ -27,9 +26,11 @@
     "files": [
       "www/**/*",
       "electron/**/*",
+      "build/icon.ico",
       "package.json"
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -49,7 +50,21 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "إكسير فارما"
+      "shortcutName": "إكسير فارما",
+      "artifactName": "ExirFarma-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "tamerelgarhy23-code",
+        "repo": "exir-farma-app"
+      }
+    ],
+    "portable": {
+      "artifactName": "ExirFarma-Portable-${version}.${ext}"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
   }
 }
