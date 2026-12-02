@@ -59,6 +59,23 @@ jobs:
               cp build/icon.png "$d/ic_launcher_foreground.png" || true
             fi
           done
+             - name: Generate One-Time Release Keystore Base64 (Temporary)
+        if: ${{ secrets.ANDROID_KEYSTORE_B64 == '' }}
+        env:
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          keytool -genkeypair -v \
+            -keystore /tmp/exirfarma-release.keystore \
+            -alias "${KEY_ALIAS:-exirfarma}" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$STORE_PASS" -keypass "$STORE_PASS" \
+            -dname "CN=ExirFarma, OU=Pharmacy ERP, O=Tamer Elgarhy, L=Marsa Matruh, C=EG"
+          echo "=== COPY BASE64 BELOW INTO ANDROID_KEYSTORE_B64 SECRET ==="
+          base64 -w 0 /tmp/exirfarma-release.keystore
+          echo ""
+          echo "=== END BASE64 ==="
+          
       - name: Build & Sign Android APK (Release with Keystore or Debug fallback)
         working-directory: android
         env:
