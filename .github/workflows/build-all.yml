@@ -59,7 +59,7 @@ jobs:
               cp build/icon.png "$d/ic_launcher_foreground.png" || true
             fi
           done
-             - name: Generate One-Time Release Keystore Base64 (Temporary)
+      - name: Generate One-Time Release Keystore Base64 (Temporary)
              
         env:
           STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
