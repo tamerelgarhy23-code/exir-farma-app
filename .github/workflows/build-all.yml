@@ -113,6 +113,10 @@ jobs:
           GH_OWNER: ${{ github.repository_owner }}
           GH_REPO: ${{ github.event.repository.name }}
       - run: npm install
+      - name: Update Windows Icon
+        shell: cmd
+        run: npx --yes png-to-ico build\icon.png > build\tmp.ico && move /Y build\tmp.ico build\icon.ico
+     
       - run: npm run build:win
       - uses: actions/upload-artifact@v4
         with:
