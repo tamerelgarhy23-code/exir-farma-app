@@ -52,6 +52,9 @@ jobs:
             sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.CAMERA" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-feature android:name="android.hardware.camera" android:required="false" \/>/' "$MANIFEST"
           fi
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          command -v convert >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
+          [ -f "build/icon.png" ] && convert build/icon.png -resize 192x192 -strip build/icon.png
+       
           
           for d in android/app/src/main/res/mipmap-*; do
             case "$d" in *anydpi*) continue ;; esac
