@@ -60,7 +60,7 @@ jobs:
             fi
           done
              - name: Generate One-Time Release Keystore Base64 (Temporary)
-        if: ${{ secrets.ANDROID_KEYSTORE_B64 == '' }}
+             
         env:
           STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
